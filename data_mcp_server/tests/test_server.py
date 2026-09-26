@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 
 from mcp import Client
@@ -8,6 +9,10 @@ from data_mcp_server.__main__ import main
 from data_mcp_server.config import Settings
 from data_mcp_server.persistence.database import Database
 from data_mcp_server.server import create_server
+from data_mcp_server.models.conversation_statistics import (
+    ConversationStatistics,
+    ConversationStatisticsQuery,
+)
 
 
 def create_test_settings() -> Settings:
@@ -26,7 +31,7 @@ def create_test_settings() -> Settings:
     )
 
 
-def test_server_starts_without_registered_tools() -> None:
+def test_server_registers_conversation_statistics_tool() -> None:
     server = create_server(
         create_test_settings(),
     )
@@ -44,7 +49,9 @@ def test_server_starts_without_registered_tools() -> None:
         list_tool_names()
     )
 
-    assert tool_names == []
+    assert tool_names == [
+    "get_conversation_statistics",
+]
 
 
 def test_server_lifespan_disposes_database() -> None:
@@ -106,3 +113,72 @@ def test_main_handles_keyboard_interrupt() -> None:
         )
 
         main(runtime_settings)
+
+
+def test_get_conversation_statistics_tool_returns_structured_output() -> None:
+    start_at = datetime(
+        2026,
+        1,
+        1,
+        tzinfo=UTC,
+    )
+    end_at = datetime(
+        2026,
+        2,
+        1,
+        tzinfo=UTC,
+    )
+    expected_statistics = ConversationStatistics(
+        start_at=start_at,
+        end_at=end_at,
+        conversations_created=3,
+        messages_created=8,
+        user_messages_created=4,
+        assistant_messages_created=4,
+    )
+
+    service_path = (
+        "data_mcp_server.mcp_tools.conversation_statistics."
+        "ConversationStatisticsService"
+    )
+
+    with patch(service_path) as service_type:
+        service = service_type.return_value
+        service.get_statistics.return_value = (
+            expected_statistics
+        )
+
+        server = create_server(
+            create_test_settings(),
+        )
+
+        async def call_tool():
+            async with Client(server) as client:
+                return await client.call_tool(
+                    "get_conversation_statistics",
+                    {
+                        "start_at": start_at.isoformat(),
+                        "end_at": end_at.isoformat(),
+                    },
+                )
+
+        result = asyncio.run(
+            call_tool()
+        )
+
+    assert result.is_error is False
+    assert result.structured_content is not None
+
+    statistics = ConversationStatistics.model_validate(
+        result.structured_content,
+    )
+
+    assert statistics == expected_statistics
+
+    service_type.assert_called_once()
+    service.get_statistics.assert_called_once_with(
+        ConversationStatisticsQuery(
+            start_at=start_at,
+            end_at=end_at,
+        )
+    )

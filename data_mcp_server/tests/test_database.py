@@ -1,7 +1,9 @@
 from collections.abc import Generator
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from data_mcp_server.config import load_settings
@@ -65,3 +67,101 @@ def test_database_provides_distinct_read_only_sessions(
     )
     assert second_identity == first_identity
     assert read_only == "on"
+
+
+@pytest.mark.parametrize(
+    "table_name",
+    (
+        "public.conversations",
+        "public.messages",
+    ),
+)
+def test_database_user_has_only_read_privileges(
+    database: Database,
+    table_name: str,
+) -> None:
+    with database.session() as session:
+        privileges = session.execute(
+            text(
+                "SELECT "
+                "has_table_privilege("
+                "current_user, :table_name, 'SELECT'"
+                "), "
+                "has_table_privilege("
+                "current_user, :table_name, 'INSERT'"
+                "), "
+                "has_table_privilege("
+                "current_user, :table_name, 'UPDATE'"
+                "), "
+                "has_table_privilege("
+                "current_user, :table_name, 'DELETE'"
+                ")"
+            ),
+            {
+                "table_name": table_name,
+            },
+        ).one()
+
+    assert privileges == (
+        True,
+        False,
+        False,
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    "statement",
+    (
+        (
+            "INSERT INTO public.conversations (id) "
+            "VALUES (:id)"
+        ),
+        (
+            "UPDATE public.conversations "
+            "SET updated_at = updated_at "
+            "WHERE id = :id"
+        ),
+        (
+            "DELETE FROM public.conversations "
+            "WHERE id = :id"
+        ),
+    ),
+    ids=(
+        "insert",
+        "update",
+        "delete",
+    ),
+)
+def test_database_rejects_write_operations(
+    database: Database,
+    statement: str,
+) -> None:
+    with database.session() as session:
+        session.execute(
+            text(
+                "SET TRANSACTION READ WRITE"
+            )
+        )
+
+        transaction_mode = session.execute(
+            text(
+                "SHOW transaction_read_only"
+            )
+        ).scalar_one()
+
+        assert transaction_mode == "off"
+
+        with pytest.raises(DBAPIError) as error:
+            session.execute(
+                text(statement),
+                {
+                    "id": uuid4(),
+                },
+            )
+
+    assert getattr(
+        error.value.orig,
+        "sqlstate",
+        None,
+    ) == "42501"

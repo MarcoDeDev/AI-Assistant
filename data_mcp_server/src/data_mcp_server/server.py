@@ -7,12 +7,15 @@ from data_mcp_server.application import (
     create_lifespan,
 )
 from data_mcp_server.config import Settings
+from data_mcp_server.mcp_tools.conversation_statistics import (
+    register_conversation_statistics_tool,
+)
 
 
 def create_server(
     settings: Settings,
 ) -> MCPServer[AppContext]:
-    return MCPServer(
+    server = MCPServer(
         name="ai-assistant-data",
         title="AI Assistant Data MCP Server",
         description=(
@@ -24,3 +27,9 @@ def create_server(
         ),
         lifespan=create_lifespan(settings),
     )
+
+    register_conversation_statistics_tool(
+        server,
+    )
+
+    return server

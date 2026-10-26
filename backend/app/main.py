@@ -4,9 +4,15 @@ import app.core.logging
 from app.core.exception_handlers import (
     register_exception_handlers,
 )
+from app.core.config import settings
+from app.core.lifespan import create_lifespan
 
 
-app = FastAPI()
+app = FastAPI(
+    lifespan=create_lifespan(
+        settings.mcp_servers,
+    ),
+)
 
 register_exception_handlers(app)
 

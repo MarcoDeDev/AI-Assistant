@@ -13,7 +13,7 @@ from app.llm.exceptions import (
 
 from app.services.exceptions import ConversationNotFoundError
 
-from app.schemas.error import ErrorResponse
+from app.schemas.error import ErrorDetail, ErrorResponse
 
 
 logger = logging.getLogger(__name__)
@@ -26,10 +26,10 @@ def create_error_response(
 ) -> JSONResponse:
 
     response = ErrorResponse(
-        error={
-            "code": code,
-            "message": message,
-        },
+        error=ErrorDetail(
+            code=code,
+            message=message,
+        ),
     )
 
     return JSONResponse(

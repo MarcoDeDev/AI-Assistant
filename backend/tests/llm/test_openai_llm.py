@@ -4,7 +4,7 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
-from openai import NOT_GIVEN, OpenAI
+from openai import OpenAI, omit
 from openai.types.chat import (
     ChatCompletion,
     ChatCompletionMessage,
@@ -110,12 +110,22 @@ def test_generate_translates_tools_and_tool_calls(
         },
     )
 
+    tool_without_description = ToolDefinition(
+        name="get_current_time",
+        description=None,
+        parameters={
+            "type": "object",
+            "properties": {},
+        },
+    )
+
     response = llm.generate(
         messages=(
             message,
         ),
         tools=(
             tool,
+            tool_without_description,
         ),
     )
 
@@ -151,7 +161,17 @@ def test_generate_translates_tools_and_tool_calls(
                 },
             },
         },
-    ]
+        {
+            "type": "function",
+            "function": {
+                "name": "get_current_time",
+                "parameters": {
+                    "type": "object",
+                    "properties": {},
+                },
+            },
+        },
+    ]   
 
     assert response.content == (
         TextContent(
@@ -236,7 +256,7 @@ def test_generate_omits_tools_when_none_are_available(
         client.chat.completions.create.call_args.kwargs
     )
 
-    assert request["tools"] is NOT_GIVEN
+    assert request["tools"] is omit
     assert response.content == (
         TextContent(text="Hello."),
     )

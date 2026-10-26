@@ -4,17 +4,20 @@ from collections.abc import Sequence
 from openai import (
     APIConnectionError,
     AuthenticationError,
-    NOT_GIVEN,
     OpenAI,
     OpenAIError,
     RateLimitError,
+    omit,
 )
 from openai.types.chat import (
-    ChatCompletionMessageToolCall,
+    ChatCompletionMessageParam,
     ChatCompletionToolParam,
 )
+from openai.types.chat.chat_completion_message_function_tool_call import (
+    ChatCompletionMessageFunctionToolCall,
+)
 
-from app.domain.conversation import Message
+from app.domain.conversation import Message, MessageRole
 from app.llm.base import BaseLLM
 from app.llm.exceptions import (
     LLMAuthenticationError,
@@ -51,10 +54,7 @@ class OpenAILLM(BaseLLM):
             response = self._client.chat.completions.create(
                 model=self._model,
                 messages=[
-                    {
-                        "role": message.role.value,
-                        "content": message.content,
-                    }
+                    self._to_openai_message(message)
                     for message in messages
                 ],
                 tools=(
@@ -63,7 +63,7 @@ class OpenAILLM(BaseLLM):
                         for tool in tools
                     ]
                     if tools
-                    else NOT_GIVEN
+                    else omit
                 ),
             )
 
@@ -81,6 +81,11 @@ class OpenAILLM(BaseLLM):
 
         message = response.choices[0].message
 
+        usage = response.usage
+
+        if usage is None:
+            raise LLMUnknownError()
+
         content: list[LLMContent] = []
 
         if message.content is not None:
@@ -91,6 +96,12 @@ class OpenAILLM(BaseLLM):
             )
 
         for tool_call in message.tool_calls or ():
+            if not isinstance(
+                tool_call,
+                ChatCompletionMessageFunctionToolCall,
+            ):
+                raise LLMUnknownError()
+
             content.append(
                 self._to_tool_call(tool_call)
             )
@@ -103,9 +114,9 @@ class OpenAILLM(BaseLLM):
         return LLMResponse(
             content=tuple(content),
             model=response.model,
-            prompt_tokens=response.usage.prompt_tokens,
-            completion_tokens=response.usage.completion_tokens,
-            total_tokens=response.usage.total_tokens,
+            prompt_tokens=usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
+            total_tokens=usage.total_tokens,
             finish_reason=(
                 response.choices[0].finish_reason
                 or "unknown"
@@ -113,11 +124,38 @@ class OpenAILLM(BaseLLM):
         )
 
     @staticmethod
+    def _to_openai_message(
+        message: Message,
+    ) -> ChatCompletionMessageParam:
+        if message.role is MessageRole.USER:
+            return {
+                "role": "user",
+                "content": message.content,
+            }
+
+        if message.role is MessageRole.ASSISTANT:
+            return {
+                "role": "assistant",
+                "content": message.content,
+            }
+
+        raise LLMUnknownError()
+
+    @staticmethod
     def _to_openai_tool(
         tool: ToolDefinition,
     ) -> ChatCompletionToolParam:
+        if tool.description is None:
+            return {
+                "type": "function",
+                "function": {
+                    "name": tool.name,
+                    "parameters": dict(tool.parameters),
+                },
+            }
+
         return {
-            "type": "function",
+            "type": "function", 
             "function": {
                 "name": tool.name,
                 "description": tool.description,
@@ -127,7 +165,7 @@ class OpenAILLM(BaseLLM):
 
     @staticmethod
     def _to_tool_call(
-        tool_call: ChatCompletionMessageToolCall,
+        tool_call: ChatCompletionMessageFunctionToolCall,
     ) -> ToolCall:
         try:
             arguments = json.loads(

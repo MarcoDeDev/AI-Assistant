@@ -1,8 +1,8 @@
 from functools import lru_cache
-from typing import Annotated
-
+from typing import Annotated, cast
+from collections.abc import Mapping
 from openai import OpenAI
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -14,6 +14,7 @@ from app.repositories.sqlalchemy_conversation_repository import (
     SQLAlchemyConversationRepository,
 )
 from app.services.chat_service import ChatService
+from app.tools.provider import ToolProvider
 
 
 @lru_cache
@@ -32,6 +33,7 @@ def get_llm() -> BaseLLM:
         client=get_openai_client(),
         model=settings.openai_model,
     )
+
 
 def get_conversation_repository(
     session: Annotated[
@@ -52,4 +54,24 @@ def get_chat_service(
     return ChatService(
         llm=get_llm(),
         conversation_repository=conversation_repository,
+    )
+
+async def get_tool_providers(
+    request: Request,
+) -> Mapping[str, ToolProvider]:
+    providers = getattr(
+        request.app.state,
+        "tool_providers",
+        None,
+    )
+
+    if providers is None:
+        raise RuntimeError(
+            "Tool providers are unavailable: "
+            "application lifespan has not initialized them."
+        )
+
+    return cast(
+        Mapping[str, ToolProvider],
+        providers,
     )

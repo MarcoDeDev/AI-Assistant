@@ -56,3 +56,44 @@ class DuplicateToolNameError(ToolError):
         super().__init__(
             f"Tool name '{tool_name}' is registered more than once."
         )
+
+class ToolProviderConnectionError(ToolError):
+
+    def __init__(
+        self,
+        provider_name: str,
+    ) -> None:
+        self.provider_name = provider_name
+
+        super().__init__(
+            f"Connection to tool provider "
+            f"'{provider_name}' failed."
+        )
+
+
+class ToolProviderNotConnectedError(ToolError):
+
+    def __init__(
+        self,
+        provider_name: str,
+    ) -> None:
+        self.provider_name = provider_name
+
+        super().__init__(
+            f"Tool provider '{provider_name}' "
+            f"is not connected."
+        )
+
+
+class ToolDiscoveryError(ToolError):
+
+    def __init__(
+        self,
+        provider_name: str,
+    ) -> None:
+        self.provider_name = provider_name
+
+        super().__init__(
+            f"Tool discovery from provider "
+            f"'{provider_name}' failed."
+        )

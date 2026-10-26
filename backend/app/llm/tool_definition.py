@@ -7,7 +7,7 @@ from app.llm.json_types import JSONValue
 @dataclass(frozen=True, slots=True)
 class ToolDefinition:
     name: str
-    description: str
+    description: str | None
     parameters: Mapping[str, JSONValue]
 
     def __post_init__(self) -> None:
@@ -16,7 +16,10 @@ class ToolDefinition:
                 "Tool definition name must not be empty."
             )
 
-        if not self.description.strip():
+        if (
+            self.description is not None
+            and not self.description.strip()
+        ):
             raise ValueError(
                 "Tool definition description must not be empty."
             )

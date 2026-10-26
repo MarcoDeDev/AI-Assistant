@@ -122,3 +122,14 @@ def test_tool_definition_rejects_empty_metadata(
             description=description,
             parameters={},
         )
+
+
+def test_tool_definition_accepts_missing_description(
+) -> None:
+    tool = ToolDefinition(
+        name="get_weather",
+        description=None,
+        parameters={},
+    )
+
+    assert tool.description is None

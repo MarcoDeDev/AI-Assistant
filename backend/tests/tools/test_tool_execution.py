@@ -151,3 +151,32 @@ def test_registry_rejects_duplicate_tool_names() -> None:
         ToolRegistry((first_tool, second_tool))
 
     assert captured_error.value.tool_name == "multiply"
+
+
+def test_registry_lists_definitions_in_registration_order() -> None:
+    echo_tool = ExecutableTool(
+        name="echo",
+        description="Returns the supplied text.",
+        arguments_model=EchoArguments,
+        handler=echo,
+    )
+    multiply_tool = ExecutableTool(
+        name="multiply",
+        description="Multiplies two integers.",
+        arguments_model=MultiplyArguments,
+        handler=multiply,
+    )
+    registry = ToolRegistry(
+        (echo_tool, multiply_tool)
+    )
+
+    assert registry.list_definitions() == (
+        echo_tool.definition,
+        multiply_tool.definition,
+    )
+
+
+def test_empty_registry_lists_no_definitions() -> None:
+    registry = ToolRegistry(())
+
+    assert registry.list_definitions() == ()

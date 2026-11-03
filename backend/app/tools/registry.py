@@ -7,7 +7,7 @@ from app.tools.exceptions import (
     ToolNotFoundError,
 )
 from app.tools.executable_tool import ExecutableTool
-
+from app.llm.tool_definition import ToolDefinition
 
 class ToolRegistry:
     __slots__ = (
@@ -52,3 +52,11 @@ class ToolRegistry:
             )
 
         return tool
+
+    def list_definitions(
+        self,
+    ) -> tuple[ToolDefinition, ...]:
+        return tuple(
+            tool.definition
+            for tool in self._tools.values()
+        )

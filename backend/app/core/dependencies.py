@@ -15,6 +15,7 @@ from app.repositories.sqlalchemy_conversation_repository import (
 )
 from app.services.chat_service import ChatService
 from app.tools.provider import ToolProvider
+from app.tools.catalog import ToolCatalog
 
 
 @lru_cache
@@ -75,3 +76,20 @@ async def get_tool_providers(
         Mapping[str, ToolProvider],
         providers,
     )
+
+async def get_tool_catalog(
+    request: Request,
+) -> ToolCatalog:
+    catalog = getattr(
+        request.app.state,
+        "tool_catalog",
+        None,
+    )
+
+    if not isinstance(catalog, ToolCatalog):
+        raise RuntimeError(
+            "Tool catalog is unavailable: "
+            "application lifespan has not provided an active catalog."
+        )
+
+    return catalog

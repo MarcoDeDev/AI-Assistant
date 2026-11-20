@@ -1,0 +1,10 @@
+Zum errinern:
+
+ - Prufen um Bedarf nach Reload Mechanismus einbauen damit wenn neue Tools vorhanden sind kommen in Katalog-Snapshot.
+ 
+ - Prüfen ob die MCP-Server weltweit eindeutig sind und wer bzw was gewährleistet es.
+
+ - Prüfen ob Komponenten, die mit @lrucache verwaltet sind, doch zur lifespan besser gehören sollen (zb openAI-Client, OpenAILLM)
+ 
+ToolKatalog nochmal prüfen
+

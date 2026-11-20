@@ -97,3 +97,17 @@ class ToolDiscoveryError(ToolError):
             f"Tool discovery from provider "
             f"'{provider_name}' failed."
         )
+
+
+class DuplicateToolProviderNameError(ToolError):
+
+    def __init__(
+        self,
+        provider_name: str,
+    ) -> None:
+        self.provider_name = provider_name
+
+        super().__init__(
+            f"Tool provider name '{provider_name}' "
+            f"is registered more than once."
+        )

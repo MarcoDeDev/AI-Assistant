@@ -2,7 +2,7 @@ import asyncio
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 from typing import Annotated
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from fastapi import Depends, FastAPI, Request
@@ -39,6 +39,9 @@ def test_dependency_returns_empty_mapping_after_startup() -> None:
 def test_dependency_returns_lifespan_managed_provider() -> None:
     provider = Mock(spec=ToolProvider)
     provider.provider_name = "test-data"
+    provider.list_tools = AsyncMock(
+        return_value=(),
+    )
 
     @asynccontextmanager
     async def provider_context(
